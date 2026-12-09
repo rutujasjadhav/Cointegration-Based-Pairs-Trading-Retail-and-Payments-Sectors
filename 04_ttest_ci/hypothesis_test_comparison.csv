@@ -1,0 +1,2 @@
+pair,mean_daily_return,naive_p_value,naive_ci,newey_west_p_value,newey_west_ci,bootstrap_ci,sharpe_annualized
+V-MA,8.457694073041713e-05,0.5252735309972005,"(np.float64(-0.000177), np.float64(0.000346))",0.49138650767744496,"(np.float64(-0.000156), np.float64(0.000325))","(np.float64(-0.000154), np.float64(0.000307))",0.3679005370094752

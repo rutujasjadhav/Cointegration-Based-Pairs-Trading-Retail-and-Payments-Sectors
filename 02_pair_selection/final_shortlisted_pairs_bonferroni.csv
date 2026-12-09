@@ -1,0 +1,2 @@
+stock_1,stock_2,sector_1,sector_2,same_sector,p_value_AonB,p_value_BonA,p_value,naive_significant,bonferroni_significant,fdr_significant,fdr_corrected_p
+V,MA,Payments,Payments,True,0.00018974004284733528,0.00020283493065185407,0.00020283493065185407,True,True,True,0.03853863682385227
