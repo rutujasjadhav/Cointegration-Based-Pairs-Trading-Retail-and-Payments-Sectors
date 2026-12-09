@@ -18,23 +18,21 @@ significant at the 5% level.
 
 ```
 CS7200 Stats Project/
-├── README.md                      ← this file (project overview + slide guide)
-├── 01_data_exploration.ipynb      Phase 0: explore the data
+├── README.md                      ← this file
+├── 01_data_exploration.ipynb      Exploring the data
 ├── 02_pair_selection.ipynb        Phases 1–2: cointegration tests + multiple-testing correction
 ├── 03_trading_rule_backtest.ipynb Phase 3: trading rule + backtest on Verify data
 ├── 04_test_ci.ipynb               Phase 4: is V–MA's return significant?
 ├── 05_naive_vs_corrected.ipynb    Phase 5: corrected vs. naive-only pairs
 ├── 06_anova.ipynb                 Optional: ANOVA on rule settings (not in the report)
 │
-├── 01_data_exploration/      data outputs (CSV) + results/ (figures + README)
-├── 02_pair_selection/        data outputs (CSV) + results/ (figures + README)
-├── 03_trading_rule_backtest/ data outputs (CSV) + results/ (figures + README)
-├── 04_ttest_ci/              data outputs (CSV) + results/ (figures + README)
-└── 05_naive_vs_corrected/    data outputs (CSV) + results/ (figures + README)
+├── 01_data_exploration/      data outputs (CSV) + results/ (figures)
+├── 02_pair_selection/        data outputs (CSV) + results/ (figures)
+├── 03_trading_rule_backtest/ data outputs (CSV) + results/ (figures)
+├── 04_ttest_ci/              data outputs (CSV) + results/ (figures)
+├── 05_naive_vs_corrected/    data outputs (CSV) + results/ (figures)
+└── _working_files/           temporary copies the notebooks use while running (safe to delete)
 ```
-
-Each `results/` folder has the figures from that notebook and a `README.md` explaining each
-figure, what it shows statistically, and which slide it belongs on.
 
 ## How to run
 
@@ -55,114 +53,124 @@ figure, what it shows statistically, and which slide it belongs on.
 
 The sample starts on 19 Nov 2015 because Block (XYZ) began trading then.
 
-## Key results
+## Methods in brief
 
-| Phase | Result |
-|---|---|
-| 1–2 Pair selection | 7 naive passes (P(V ≤ 7) = 0.26 under Binomial(190, 0.05)); only V–MA passes Bonferroni (p = 0.000203 < 0.00026) and BH (adjusted p = 0.0385) |
-| 3 Backtest (V–MA) | 14 trades, 10 profitable, total return 6.6%; by year: +3.1% (2023), +7.9% (2024), −4.2% (2025) |
-| 4 Significance | Mean daily return 0.000085, Sharpe 0.37. Newey–West (primary) p = 0.491; t-test p = 0.525; bootstrap 95% CI [−0.00015, 0.00031]. Fail to reject H₀: μ = 0 |
-| 5 Corrected vs. naive | V–MA Sharpe 0.37 beats all 6 naive-only pairs (mean −0.01). Bootstrap: corrected ahead in 76.0% of resamples, 95% CI [−0.00023, 0.00045]; pooled Welch p = 0.64. Fail to reject H₀: μ_C = μ_N |
+| Phase | Method | Hypotheses / rule |
+|---|---|---|
+| 1 Pair selection | OLS on log prices, then augmented Dickey–Fuller test on the spread; both regression orderings, larger p-value kept | H₀: ρ = 0 (not cointegrated) vs. H₁: ρ < 0. The statistic follows a Dickey–Fuller-type distribution, not t |
+| 2 Correction | Naive (p < 0.05), Bonferroni (p < 0.05/190 ≈ 0.00026, controls FWER), Benjamini–Hochberg (controls FDR) | False positives under the global null: V ~ Binomial(190, 0.05), E[V] = 9.5 |
+| 3 Backtest | 60-day rolling z-score of the spread; enter at \|z\| > 2, exit at \|z\| < 0.5, stop out at \|z\| > 4; trade at next day's close | β fixed from Train; no look-ahead; no transaction costs |
+| 4 Significance | One-sample t-test, Newey–West t-test (primary, 6 lags), moving block bootstrap (20-day blocks, 2,000 resamples) | H₀: μ = 0 vs. H₁: μ ≠ 0 |
+| 5 Comparison | Block bootstrap of the difference in mean daily return; pooled Welch t-test as reference | H₀: μ_C = μ_N vs. H₁: μ_C > μ_N |
 
-Extending Verify from 2024 to 2025 weakened the result: V–MA's Sharpe ratio fell from 0.96
-to 0.37 and the bootstrap share favouring it fell from 86% to 76%.
+## Results and figures
 
----
+Each phase folder has a `results/` folder with the figures from that notebook.
 
-# Final presentation: slide guide
+### Data exploration (`01_data_exploration/results/`)
 
-The professor asked for the slides to be explained **statistically**. Every slide below says
-what to show, the statistics to state, and which image to use. Image paths are relative to
-this folder.
+| Figure | What it shows | Interpretation |
+|---|---|---|
+| `fig01_raw_prices_all_stocks.png` | Raw price of each of the 20 stocks | Prices trend and wander: they are non-stationary, so we test spreads, not prices |
+| `fig02_normalized_prices_by_sector.png` | Prices rescaled to start at 100, by sector | Payments is far more dispersed (driven by XYZ); Retail is steadier |
+| `fig03_wmt_vs_ma.png` | Walmart vs. Mastercard, normalized | Two stocks can look linked by eye; a test is needed to tell real links from luck |
+| `fig04_wmt_vs_ma_covid_marked.png` | Same, with the March 2020 crash shaded | The crash is the largest outlier; all stocks fell together |
+| `fig05_wmt_return_diagnostics.png` | WMT return histogram, 20-day rolling volatility, autocorrelation | Heavy tails, volatility clustering and small but non-zero autocorrelation, so the i.i.d. assumption fails |
+| `fig06_return_correlation_heatmap.png` | Correlation of daily returns across the 20 stocks | Same-sector stocks are most correlated; correlation measures co-movement of returns, not whether the price gap is stable |
 
-### Slide 1 — Title
-Project title, names, course. No image.
+![Normalized prices by sector](01_data_exploration/results/fig02_normalized_prices_by_sector.png)
 
-### Slide 2 — Problem and scientific question
-- Pairs trading: two linked stocks whose price gap keeps returning to normal.
-- Statistical name: **cointegration** (each price non-stationary, a linear combination stationary).
-- The problem: 190 tests at α = 0.05 → about 9.5 false positives even if no pair is linked.
-- State the scientific question (top of this README).
-- **Image:** `01_data_exploration/results/fig03_wmt_vs_ma.png` (two stocks that look linked)
+### Phases 1–2: Pair selection and correction (`02_pair_selection/results/`)
 
-### Slide 3 — Pipeline overview
-Your existing 5-box pipeline (Data → Selection → Correction → Backtest → Tests → Comparison).
-Say: Phases 1–2 use only Train data, Phases 3–5 only Verify data. No image needed.
+| Figure | What it shows | Interpretation |
+|---|---|---|
+| `fig01_price_vs_return_autocorrelation.png` | Autocorrelation of WMT prices vs. daily returns | Prices: autocorrelation ≈ 1 for 30 lags (unit root). Returns: near zero but not exactly, so some dependence remains, handled by ADF lags, Newey–West and the block bootstrap |
+| `fig02_regression_ordering_pvalues.png` | p-value of A-on-B vs. B-on-A for all 190 pairs | The two orderings disagree for many pairs, so we keep the larger (more conservative) p-value |
+| `fig03_pvalue_histogram_190_pairs.png` | Histogram of the 190 p-values with both cutoffs | No excess of small p-values; skewed toward 1 (partly from taking the max of two p-values), consistent with little true cointegration |
+| `fig04_naive_vs_bonferroni_vs_fdr.png` | Number of pairs passing each rule | Naive 7, below the 9.5 expected by chance; Bonferroni 1; FDR 1 (both V–MA) |
 
-### Slide 4 — Data
-- 20 stocks, 2 sectors, 190 pairs; Train 1,791 days, Verify 752 days.
-- **Image:** `01_data_exploration/results/fig02_normalized_prices_by_sector.png`
-- Optional: `01_data_exploration/results/fig06_return_correlation_heatmap.png` (same-sector stocks are most correlated; correlation ≠ cointegration)
+- **Naive passes (7):** V–MA, WMT–V, WMT–MA, WMT–HD, COST–LOW, ROST–V, ROST–MA.
+  Under Binomial(190, 0.05), P(V ≤ 7) = 0.26, so 7 passes is consistent with chance.
+- **Corrected:** only V–MA survives Bonferroni (p = 0.000203 < 0.00026) and Benjamini–Hochberg (adjusted p = 0.0385).
+- **Sensitivity:** the top three pairs sit near the cutoff. With raw instead of log prices
+  (same regression direction), WMT–MA and WMT–V passed instead: WMT–MA 0.00011 → 0.0016,
+  WMT–V 0.00024 → 0.00061, V–MA 0.00088 → 0.00019.
 
-### Slide 5 — Data properties and the independence problem
-- Prices are non-stationary (autocorrelation ≈ 1 for 30 lags); returns are nearly
-  uncorrelated but not exactly, have heavy tails and volatility clustering.
-- So the i.i.d. assumption of a plain t-test fails → we use ADF lags, Newey–West, block bootstrap.
-- **Images:** `02_pair_selection/results/fig01_price_vs_return_autocorrelation.png` and
-  `01_data_exploration/results/fig05_wmt_return_diagnostics.png`
+![p-value histogram](02_pair_selection/results/fig03_pvalue_histogram_190_pairs.png)
 
-### Slide 6 — Model and cointegration test (Phase 1)
-- Regression: log P_A,t = a + β log P_B,t + ε_t
-- Spread model: ε_t = φ ε_{t−1} + u_t, with u_t ~ iid N(0, σ²_u)
-  - cointegrated (|φ| < 1): ε_t ~ N(0, σ²_u / (1 − φ²)), stable
-  - not cointegrated (φ = 1): ε_t ~ N(ε₀, t σ²_u), variance grows
-- ADF test: H₀: ρ = 0 (unit root, not cointegrated) vs. H₁: ρ < 0
-- Statistic τ = ρ̂ / SE(ρ̂); under H₀ it follows a **Dickey–Fuller-type** distribution, not t.
-- Both regression orderings tested; keep p_i = max(p_A on B, p_B on A).
-- **Image (optional):** `02_pair_selection/results/fig02_regression_ordering_pvalues.png`
+### Phase 3: Backtest of V–MA (`03_trading_rule_backtest/results/`)
 
-### Slide 7 — Multiple-testing correction (Phase 2)
-- Rules: naive p < 0.05; Bonferroni p < 0.05/190 ≈ 0.00026 (controls FWER); Benjamini–Hochberg (controls FDR).
-- Under H₀, p ~ Uniform(0, 1) per ordering; the max of two is conservative.
-- False positives V ~ Binomial(190, 0.05): E[V] = 9.5, SD = 3.0. Observed 7 → P(V ≤ 7) = 0.26.
-- Result: only V–MA survives both corrections.
-- **Images:** `02_pair_selection/results/fig03_pvalue_histogram_190_pairs.png` and
-  `02_pair_selection/results/fig04_naive_vs_bonferroni_vs_fdr.png`
+| Figure | What it shows | Interpretation |
+|---|---|---|
+| `fig01_vma_price_zscore_equity.png` | Normalized prices, spread z-score with entries and exits, cumulative return | If the spread is stationary, z ≈ N(0, 1), so \|z\| > 2 flags roughly the most extreme 5% of days; the strategy gives back gains in 2025 |
+| `fig02_vma_trade_returns.png` | Histogram of the 14 trade returns | 10 of 14 trades won; one large loss (−6.7%, Nov 2024 – Apr 2025) dominates |
 
-### Slide 8 — The shortlist is fragile
-- Table of p-values (raw vs. log prices, same regression direction), cutoff 0.00026:
-  WMT–MA 0.00011 → 0.0016; WMT–V 0.00024 → 0.00061; V–MA 0.00088 → 0.00019.
-- Pairs near the cutoff flip with one modelling choice. No image; use a table.
+- β = 0.79 (fixed from Train); 14 trades, 10 profitable (71%).
+- Total return 6.6%, average 0.48% per trade.
+- By year: +3.1% (2023), +7.9% (2024), −4.2% (2025).
 
-### Slide 9 — Trading rule and backtest (Phase 3)
-- z_t = (s_t − s̄_t) / σ̂_t over 60 days; if spread stationary, z_t ≈ N(0, 1).
-- Enter |z| > 2, exit |z| < 0.5, stop |z| > 4; trade at next day's close (no look-ahead).
-- Result: 14 trades, 10 profitable, 6.6% total; 2025 was −4.2%.
-- **Image:** `03_trading_rule_backtest/results/fig01_vma_price_zscore_equity.png`
+![V–MA backtest](03_trading_rule_backtest/results/fig01_vma_price_zscore_equity.png)
 
-### Slide 10 — Why and how we bootstrap
-- Why: heavy tails, autocorrelation, only 14 trades, one corrected pair.
-- Moving block bootstrap: blocks of b = 20 days, 733 possible blocks, draw 38, B = 2,000
-  resamples, 95% CI = [2.5th, 97.5th percentile].
-- Valid if returns are roughly stationary and dependence fades within ~20 days.
-- **Image:** `04_ttest_ci/results/fig02_vma_bootstrap_mean_return.png`
+### Phase 4: Significance of V–MA's returns (`04_ttest_ci/results/`)
 
-### Slide 11 — Is V–MA's return significant? (Phase 4)
-- H₀: μ = 0 vs. H₁: μ ≠ 0, n = 752.
-- t-test: t ~ t₇₅₁ under H₀; Newey–West (primary, 6 lags): t ≈ N(0, 1).
-- Table: t-test t = 0.64, p = 0.525; Newey–West t = 0.69, p = 0.491; bootstrap CI [−0.00015, 0.00031].
-- Conclusion based on Newey–West: fail to reject; the other two agree.
-- **Images:** `04_ttest_ci/results/fig03_vma_ci_by_method.png` and
-  `04_ttest_ci/results/fig01_vma_return_histogram_qq_acf.png` (QQ plot shows heavy tails)
+| Figure | What it shows | Interpretation |
+|---|---|---|
+| `fig01_vma_return_histogram_qq_acf.png` | Histogram, QQ plot vs. normal, autocorrelation of daily returns | QQ points bend away at the ends (heavy tails) and autocorrelation is mild, so plain t-test assumptions are doubtful |
+| `fig02_vma_bootstrap_mean_return.png` | 2,000 block-bootstrap resampled means with the 95% interval | The interval contains 0, so μ = 0 cannot be ruled out |
+| `fig03_vma_ci_by_method.png` | Mean daily return with 95% CI from each method | All three intervals contain 0 |
 
-### Slide 12 — Does correction help? (Phase 5)
-- H₀: μ_C = μ_N vs. H₁: μ_C > μ_N (one-sided); D = r̄_C − r̄_N ≈ Normal by the CLT.
-- Welch on Sharpe ratios needs ≥ 2 pairs per group → not computable (1 corrected pair).
-- Sharpe: V–MA 0.37 vs. all six naive pairs (−0.30 to 0.24).
-- Bootstrap D*: corrected ahead in 76.0%, 95% CI [−0.00023, 0.00045] → fail to reject.
-- Observational comparison: groups are defined by the data, not randomly assigned.
-- **Images:** `05_naive_vs_corrected/results/fig01_sharpe_by_pair.png` and
-  `05_naive_vs_corrected/results/fig04_bootstrap_group_difference.png`
+| Method | Reference distribution under H₀ | Statistic | p-value | 95% CI |
+|---|---|---|---|---|
+| t-test | t₇₅₁ | 0.64 | 0.525 | [−0.00018, 0.00035] |
+| Newey–West (primary, 6 lags) | N(0, 1) | 0.69 | 0.491 | [−0.00016, 0.00033] |
+| Block bootstrap | resampled means | — | — | [−0.00015, 0.00031] |
 
-### Slide 13 — Power and interpretation
-- Minimum detectable effect (80% power, α = 0.05): (1.96 + 0.84) × 0.000123 ≈ 0.0003/day ≈ 9%/year.
-- Observed 0.000085/day ≈ 2%/year, about a quarter of that → non-significance expected.
-- Adding 2025: Sharpe 0.96 → 0.37, bootstrap share 86% → 76% (relationships change; Clegg 2014).
-- **Image:** `05_naive_vs_corrected/results/fig02_equity_curves_corrected_vs_naive.png`
-- Optional: `05_naive_vs_corrected/results/fig03_pvalue_vs_sharpe.png`
+Mean daily return 0.000085; annualized Sharpe ratio 0.37. Based on the primary Newey–West
+test we **fail to reject H₀: μ = 0**, and both robustness checks agree.
 
-### Slide 14 — Limitations and future work
-- One corrected pair; 14 trades; bootstrap resamples pairs separately; no transaction costs; survivorship bias.
-- Future: joint resampling across pairs; ANOVA on rule settings; re-run selection without 2020.
+![Confidence interval by method](04_ttest_ci/results/fig03_vma_ci_by_method.png)
 
-### Slide 15 — Thank you / questions
+### Phase 5: Corrected vs. naive-only (`05_naive_vs_corrected/results/`)
+
+| Figure | What it shows | Interpretation |
+|---|---|---|
+| `fig01_sharpe_by_pair.png` | Annualized Sharpe ratio of each pair | V–MA is higher than all six naive-only pairs; three naive pairs lost money. Sharpe is descriptive, not a test |
+| `fig02_equity_curves_corrected_vs_naive.png` | Cumulative returns, corrected vs. naive-only | V–MA ends higher but gives back gains in 2025; naive pairs scatter around 1 |
+| `fig03_pvalue_vs_sharpe.png` | Each pair's cointegration p-value vs. its Verify Sharpe ratio | The smallest p-value has the highest Sharpe, but with 7 points this is only suggestive |
+| `fig04_bootstrap_group_difference.png` | 2,000 bootstrap differences D* = r̄*_C − r̄*_N with the 95% CI | Corrected ahead in 76.0% of resamples, but the interval contains 0 |
+
+| Pair | Group | Sharpe |
+|---|---|---|
+| V–MA | Corrected | 0.37 |
+| WMT–MA | Naive-only | 0.24 |
+| ROST–V | Naive-only | 0.15 |
+| WMT–HD | Naive-only | 0.07 |
+| COST–LOW | Naive-only | −0.01 |
+| WMT–V | Naive-only | −0.20 |
+| ROST–MA | Naive-only | −0.30 |
+
+- Pooled mean daily returns: r̄_C = 0.000085, r̄_N = −0.000003, difference 0.000088 (about 2 percentage points a year).
+- Bootstrap 95% CI for the difference: [−0.00023, 0.00045], so we **fail to reject H₀: μ_C = μ_N**.
+- Pooled Welch t = 0.46, p = 0.64 (reference only, since it treats days as independent).
+- Welch's test on per-pair Sharpe ratios cannot be computed with only one corrected pair.
+- The comparison is observational: groups are formed by the data, not randomly assigned.
+
+![Bootstrap of the group difference](05_naive_vs_corrected/results/fig04_bootstrap_group_difference.png)
+
+## Interpretation
+
+- **Power.** The smallest true mean daily return the primary test could detect with 80% power
+  at α = 0.05 is about (1.96 + 0.84) × 0.000123 ≈ 0.0003, roughly 9% a year. The observed mean
+  is about 2% a year, so non-significance is expected even if the effect is real.
+- **Stability.** Extending Verify from 2024 to 2025 weakened the result: V–MA's Sharpe ratio fell
+  from 0.96 to 0.37 and the bootstrap share favouring it fell from 86% to 76%, suggesting the
+  relationship changes over time.
+
+## Limitations and future work
+
+- One corrected pair and 14 trades limit statistical power.
+- The group bootstrap resamples each pair separately, so dependence from shared stocks is not preserved.
+- No transaction costs; stocks are today's large companies (survivorship bias).
+- **Future work:** resample all pairs jointly in the group bootstrap; a two-factor ANOVA on the
+  rule's lookback window and entry threshold (Notebook 06, Train data only); repeat pair
+  selection with 2020 removed.
