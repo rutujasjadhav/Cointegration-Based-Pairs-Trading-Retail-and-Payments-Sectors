@@ -22,7 +22,7 @@ CS7200 Stats Project/
 ├── 01_data_exploration.ipynb      Exploring the data
 ├── 02_pair_selection.ipynb        Phases 1–2: cointegration tests + multiple-testing correction
 ├── 03_trading_rule_backtest.ipynb Phase 3: trading rule + backtest on Verify data
-├── 04_test_ci.ipynb               Phase 4: is V–MA's return significant?
+├── 04_ttest_ci.ipynb              Phase 4: is V–MA's return significant?
 ├── 05_naive_vs_corrected.ipynb    Phase 5: corrected vs. naive-only pairs
 ├── 06_anova.ipynb                 Optional: ANOVA on rule settings (not in the report)
 │
