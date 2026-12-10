@@ -1,2 +1,2 @@
 corrected_pairs,naive_pairs,corrected_mean_sharpe,naive_mean_sharpe,welch_sharpe_t_stat,welch_sharpe_p_value_one_sided,welch_pooled_t_stat,welch_pooled_p_value_two_sided,bootstrap_diff_ci_low,bootstrap_diff_ci_high,bootstrap_share_corrected_higher
-['V-MA'],"['WMT-V', 'WMT-MA', 'WMT-HD', 'COST-LOW', 'ROST-V', 'ROST-MA']",0.3679005370094752,-0.008131763742102777,,,0.46262624157254395,0.6436710382984835,-0.00022886586372407276,0.00044555165570732115,0.7605
+['V-MA'],"['WMT-V', 'WMT-MA', 'WMT-HD', 'COST-LOW', 'ROST-V', 'ROST-MA']",0.3678961159725089,-0.008131398988828345,,,0.46262043273114967,0.6436752023301131,-0.00022886498555849173,0.0004455523879365359,0.7605
